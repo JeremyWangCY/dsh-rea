@@ -13,10 +13,13 @@ The plugin launches the **unchanged pinned `rea-agents@6.4.0` MCP executable** a
 
 ## Reproduce
 
-Use Node `^22.19.0 || ^24.11.0 || >=26.0.0`:
+The Node range is whatever the pinned upstream `rea-agents` declares (`engines.node`);
+the plugin refuses to start outside it. Read it from the installed package rather than
+copying a number here, which would go stale the next time the pin moves:
 
 ```sh
 pnpm install --frozen-lockfile
+node -p "require('./node_modules/rea-agents/package.json').engines.node"
 pnpm test
 pnpm verify
 pnpm verify:connection

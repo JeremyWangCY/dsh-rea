@@ -82,6 +82,11 @@ test('vendored bridge is exactly upstream plus the documented local changes', as
   assert.match(code, /class ReportingStdioTransport extends StdioClientTransport/u)
   assert.match(code, /stderr: "pipe"/u)
   assert.match(code, /process\.stderr\.write\(chunk\)/u)
+  // Nothing may decode the child's stderr: a Windows cmd.exe error arrives in
+  // cp936/cp950/cp932, and decoding it as UTF-8 replaced those bytes with U+FFFD.
+  assert.doesNotMatch(code, /setEncoding/u)
+  assert.match(code, /stderrTail = Buffer\.alloc\(0\)/u)
+  assert.match(code, /Buffer\.concat\(\[this\.stderrTail, chunk\]\)\.subarray\(-STDERR_TAIL_LIMIT\)/u)
   assert.match(code, /transportDiagnostics\(transport\)/u)
   assert.match(code, /failed\$\{outcome\.diagnostics \?\? ""\}/u)
 })
