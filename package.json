@@ -1,6 +1,6 @@
 {
   "name": "@jwbo6/dsh-rea",
-  "version": "6.10.2",
+  "version": "6.10.3",
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
@@ -64,7 +64,7 @@
     }
   },
   "engines": {
-    "node": "^22.19.0 || ^24.11.0 || >=26.0.0",
+    "node": "^22.23.4 || ^24.22.1 || >=26.12.1",
     "dsh": "^0.1.5-rc.3 || ^0.2.0-rc.2 || ^0.2.1-rc.1 || ^0.2.2-rc.1 || ^0.2.3-alpha.2"
   },
   "keywords": [
