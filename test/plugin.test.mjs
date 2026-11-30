@@ -60,9 +60,9 @@ test('bundle patch inserts plugin with valid id/name', async () => {
  assert.equal(patch[0].insert[0].name,pkg.name)
  assert.equal(patch[0].insert[0].id,'dsh-rea')
 })
-test('vendored bridge is exactly upstream plus the documented shared-client hook', async () => {
+test('vendored bridge is exactly upstream plus the documented local changes', async () => {
   const { code, upstreamSha256, patches } = await renderVendoredBridge()
-  assert.equal(patches, 7)
+  assert.equal(patches, 13)
   assert.match(upstreamSha256, /^[a-f0-9]{64}$/)
   assert.equal(await readFile(new URL('../lib/vendor/mcp-bridge.js', import.meta.url), 'utf8'), code)
   // The notice and the only semantic edits are both present.
@@ -76,6 +76,14 @@ test('vendored bridge is exactly upstream plus the documented shared-client hook
   assert.match(code, /return ctx\.root \?\? ctx/)
   // Only the notice above may still name the old property on the call site.
   assert.equal(code.split('?? ctx.root').length - 1, 0)
+  // The child's exit status and stderr tail are what turn a refused start into
+  // an explanation instead of "connection closed"; stderr must still reach the
+  // host (it used to be inherited), so the captured tail is echoed on data.
+  assert.match(code, /class ReportingStdioTransport extends StdioClientTransport/u)
+  assert.match(code, /stderr: "pipe"/u)
+  assert.match(code, /process\.stderr\.write\(chunk\)/u)
+  assert.match(code, /transportDiagnostics\(transport\)/u)
+  assert.match(code, /failed\$\{outcome\.diagnostics \?\? ""\}/u)
 })
 
 test('localized prompt titles key the real upstream prompt names', async () => {
@@ -295,4 +303,38 @@ test('alwaysDeny under exposure always is reported, since nothing can mask it th
   quiet.ctx.logger.warn = (text) => none.push(text)
   await plugin.apply(quiet.ctx, plugin.Config({ exposure: 'always' }))
   assert.deepEqual(none, [])
+})
+
+test('the Node gate is the pinned REA release range, so the launcher is never the first to refuse', async () => {
+  const rea = plugin.upstreamManifest()
+  const own = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  // One range in two places that can be checked mechanically: the launcher's own
+  // engines.node (read at runtime) and this package's engines.node, which npm
+  // cannot derive and therefore pins here. A literal gate in the code would be
+  // the third place and drifted before: 24.21.0 passed it and was refused by
+  // `REA requires Node.js ...` after activation had already succeeded.
+  assert.equal(plugin.upstreamNodeRange(), rea.engines.node)
+  assert.equal(own.engines.node, rea.engines.node)
+  // The gap releases: what DSH's desktop app embeds, and the nearest 22.x below
+  // the floor. Both must stop at the plugin's own check, naming the requirement.
+  for (const version of ['22.23.2', '24.21.0']) {
+    assert.throws(() => plugin.assertSupportedNode(version), (error) => {
+      assert.ok(error.message.includes(rea.engines.node), error.message)
+      assert.ok(error.message.includes(version), error.message)
+      assert.match(error.message, /nodeCommand/u)
+      return true
+    })
+    assert.throws(() => plugin.launcherConfig(plugin.Config({}), { node: version }), new RegExp(version.replace(/\./g, '\\.'), 'u'))
+  }
+  // Every floor and the range above it stay accepted, so the gate cannot become
+  // a blanket refusal of the releases REA does support.
+  for (const version of ['22.23.4', '22.24.0', '24.22.1', '24.23.0', '26.12.1', '27.0.0']) {
+    assert.doesNotThrow(() => plugin.assertSupportedNode(version), version)
+    assert.equal(plugin.launcherConfig(plugin.Config({}), { node: version }).command, process.execPath, version)
+  }
+  // An explicit nodeCommand names its own runtime, and failOnStartupError: false
+  // asks for a bridge that starts with no catalog instead of a failed
+  // activation: neither is judged against this process.
+  assert.match(plugin.launcherConfig(plugin.Config({ nodeCommand: 'C:/node/node.exe' }), { node: '24.21.0' }).command, /node\.exe$/u)
+  assert.equal(plugin.launcherConfig(plugin.Config({ failOnStartupError: false }), { node: '24.21.0' }).failOnStartupError, false)
 })

@@ -128,12 +128,12 @@ npm 包名为 **`@jwbo6/dsh-rea`**（未加 scope 的 `dsh-rea` 属于另一个�
 ```
 
 ```text
-https://github.com/JeremyWangCY/dsh-rea/releases/download/v6.10.2/jwbo6-dsh-rea-6.10.2.tgz
+https://github.com/JeremyWangCY/dsh-rea/releases/download/v6.10.3/jwbo6-dsh-rea-6.10.3.tgz
 ```
 
 必须使用 Release 资产（市场解析的是 `releases/download/<tag>/<name>-<version>.tgz` 这种 URL）。每个 Release 的说明里写明所固定的 `rea-agents` 版本。`@deepseek-ai/dsh-*` 是 peerDependencies，由 DSH 宿主提供，不由本包安装。`engines.dsh` 接受 DSH 0.1.5-rc.3、0.2.0/0.2.1/0.2.2 各发布线以及 0.2.3-alpha.2；客户端 bundle 以包名注册（0.2.2 与 0.2.3 的 boot graph 都按包名索引），vendored 桥用 `Symbol.for('cordis.root')` 解析 cordis 根上下文，并为 cordis 4.1 保留 `ctx.root` 属性回退。
 
-`6.10.2` 仅适配、不动上游 REA：修正浏览器 bundle 的注册 id（必须等于包名，否则 DSH 0.2.2/0.2.3 会以 `loaded without registering … via __ModuleLoader__.load` 拒绝加载），并修正 vendored 桥的根上下文取值（DSH 0.2.3 的 cordis 4.2 把 `ctx.root` 变成注入服务，原写法会以 `cannot get property "root" without inject` 激活失败）。`engines.dsh` 同时补上了原先 `^0.2.0-rc.2` 匹配不到的 0.2.1/0.2.2 预发布线。
+`6.10.3` 只改门禁，不动上游 REA、不新增能力：插件的 Node 检查仍沿用 REA 6.8.0 时代的范围，于是夹在中间的版本（如桌面版内嵌的 24.21.0）先通过插件、再被启动器拒绝，最终只剩一句 `mcp-client(rea): initial connection or tool synchronization failed`。现在检查直接读取所固定 `rea-agents` 的 `engines.node`，不再写第二份硬编码范围，本包 `engines.node` 与之对齐，不支持的版本在启动前就被拒并给出所需范围与 `nodeCommand` 出路；若启动器自己拒绝启动，它的退出码与 stderr 末尾也会一并写进同一条信息（`failOnStartupError: false` 时为警告），不再把原因压缩成“连接被关闭”。
 
 本地开发可通过插件管理器安装此源码目录的绝对路径。必须安装到**当前活动 profile**；使用 Web 界面不一定代表 `web` profile，桌面版也承载同一界面。
 
@@ -168,7 +168,7 @@ https://github.com/JeremyWangCY/dsh-rea/releases/download/v6.10.2/jwbo6-dsh-rea-
 | toolCallTimeoutMs | 300000 | MCP 调用超时；不保证外层 agent/PTC 期限更长 |
 | failOnStartupError | true | 启动失败明确报错，不静默伪装成“安装成功但没工具” |
 
-Node 支持范围：`^22.23.4 || ^24.22.1 || >=26.12.1`（REA 启动时自行强制），不支持 23/25。插件激活不安装/升级运行时或分析引擎，不修改无关审批/preset 设置。自动重连关闭：新 REA 进程会丢失当前目标/provider/保留证据，应断线后显式重载。
+Node 支持范围：`^22.23.4 || ^24.22.1 || >=26.12.1`（直接取自所固定 REA 的 `engines.node`，不支持 23/25）。超出范围时激活会在起进程之前直接拒绝，并给出所需范围与 `nodeCommand`；若启动器仍拒绝启动，则会一同报告它的退出码与 stderr 末尾。插件激活不安装/升级运行时或分析引擎，不修改无关审批/preset 设置。自动重连关闭：新 REA 进程会丢失当前目标/provider/保留证据，应断线后显式重载。
 
 ## native 与 PTC
 
@@ -187,7 +187,7 @@ Node 支持范围：`^22.23.4 || ^24.22.1 || >=26.12.1`（REA 启动时自行强
 
 ## 已验证与未验证
 
-`verify/integration.mjs` 运行真实 Cordis ToolRuntime、原版 MCP 和 DSH worker-thread PTC，对返回结果逐字段深比较。覆盖：全部名称/描述/输入 schema、原版 Skill、六个原版 prompt 的元数据与渲染消息、一次原版 provider completion、JS 分析及数据流追踪、同会话 retained-reference 视图、证据包列表、含一条记录的离线 HAR、含文件的 ZIP 打开/检查/关闭、原版错误、调用前取消、卸载清理、启动失败明确报告。`test/client.test.mjs` 用最小 React/DOM 环境加载**真实浏览器 bundle** 并驱动真正的 `/` 源：空闲时槽位渲染 null 且不发任何请求、源注册、候选过滤、`handled` 选中不改动草稿、必填参数门控、补全请求载荷、预览原文、仅通过 `setDraft` 插入且保留原草稿、错误提示，以及升级后未重启的重启提示。`verify/connection.mjs` 挂载**已安装的** `WebServer` + `Connection` 并走真实线路：无浏览器会话为 401，随后 `prompts/list`/`get`/`complete` 与直连 MCP 深度相等，另验证信封、content-type、Host 信任栅栏与卸载。`test/gate.test.mjs` 覆盖按 agent 掩码、重新同步、恢复会话与“关键词默认不解锁”的策略；`test/command.test.mjs` 覆盖 `/rea` 的指令解析、转发、类别指令与带大小的状态；`test/categories.test.mjs` 启动已安装的 REA，任何工具落在命名类别之外即失败；`test/loader.test.mjs` 覆盖 `rea_load`/`rea_unload`；`verify/lazy-exposure.mjs` 挂载真实 `dsh-system-prompt`/`dsh-tools`/`dsh-skill`，实测被门控 agent 的组装里 REA schema 为零、而桥接仍保留完整世代。`pnpm test` 共 166 项单元/面板测试，`pnpm verify` 为 35 项差分校验，`pnpm verify:lazy` 为 10 项按需加载校验（含经真实命令服务的部分揭示）。需先用受支持 Node 和 pnpm 安装依赖；可选环境变量 `DSH_REA_TEST_MODULE_ROOT` 指向已安装 DSH 的模块根目录，以测试那个 Host 的精确服务版本，默认用本项目测试依赖。结果见源码中的 `verification/integration-report.json`。
+`verify/integration.mjs` 运行真实 Cordis ToolRuntime、原版 MCP 和 DSH worker-thread PTC，对返回结果逐字段深比较。覆盖：全部名称/描述/输入 schema、原版 Skill、六个原版 prompt 的元数据与渲染消息、一次原版 provider completion、JS 分析及数据流追踪、同会话 retained-reference 视图、证据包列表、含一条记录的离线 HAR、含文件的 ZIP 打开/检查/关闭、原版错误、调用前取消、卸载清理、启动失败明确报告。`test/client.test.mjs` 用最小 React/DOM 环境加载**真实浏览器 bundle** 并驱动真正的 `/` 源：空闲时槽位渲染 null 且不发任何请求、源注册、候选过滤、`handled` 选中不改动草稿、必填参数门控、补全请求载荷、预览原文、仅通过 `setDraft` 插入且保留原草稿、错误提示，以及升级后未重启的重启提示。`verify/connection.mjs` 挂载**已安装的** `WebServer` + `Connection` 并走真实线路：无浏览器会话为 401，随后 `prompts/list`/`get`/`complete` 与直连 MCP 深度相等，另验证信封、content-type、Host 信任栅栏与卸载。`test/gate.test.mjs` 覆盖按 agent 掩码、重新同步、恢复会话与“关键词默认不解锁”的策略；`test/command.test.mjs` 覆盖 `/rea` 的指令解析、转发、类别指令与带大小的状态；`test/categories.test.mjs` 启动已安装的 REA，任何工具落在命名类别之外即失败；`test/loader.test.mjs` 覆盖 `rea_load`/`rea_unload`；`verify/lazy-exposure.mjs` 挂载真实 `dsh-system-prompt`/`dsh-tools`/`dsh-skill`，实测被门控 agent 的组装里 REA schema 为零、而桥接仍保留完整世代。`pnpm test` 共 169 项单元/面板测试，`pnpm verify` 为 35 项差分校验，`pnpm verify:lazy` 为 10 项按需加载校验（含经真实命令服务的部分揭示）。需先用受支持 Node 和 pnpm 安装依赖；可选环境变量 `DSH_REA_TEST_MODULE_ROOT` 指向已安装 DSH 的模块根目录，以测试那个 Host 的精确服务版本，默认用本项目测试依赖。结果见源码中的 `verification/integration-report.json`。
 
 **未声称**：全部操作实际执行；IDA/Ghidra/Hopper/JEB/ADB/浏览器捕获已验证；耗时操作中途取消已验证；LLM 回答完全相同；所有模型 provider 都接受全量 schema；所有外部 provider 的补全项都被穷尽测试。外部引擎须另做具体任务测试。
 
